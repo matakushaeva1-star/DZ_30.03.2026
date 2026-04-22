@@ -1,0 +1,64 @@
+from sqlalchemy import String, create_engine, select, Integer, Float, CheckConstraint, Boolean
+from sqlalchemy.orm import declarative_base, Mapped, mapped_column, sessionmaker
+
+engine = create_engine("sqlite:///movien.db", echo=False)
+Base = declarative_base()
+Session = sessionmaker(bind=engine)
+
+class Movie(Base):
+    __tablename__ = 'movies'
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    genre: Mapped[str] = mapped_column(String(500))
+    year: Mapped[int] = mapped_column(Integer)
+    duration: Mapped[int] = mapped_column(Integer)
+    rating: Mapped[float] = mapped_column(Float, CheckConstraint('rating >= 0 AND rating <= 10'))
+    is_available: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    def __repr__(self):
+        return f"{self.title} ({self.year}) | Жанр: {self.genre} | Рейтинг: {self.rating}"
+
+def create_movie(title, genre, year, duration, rating):
+    with Session() as session:
+        movie = Movie(title=title, genre=genre, year=year, duration=duration, rating=rating)
+        session.add(movie)
+        session.commit()
+
+def get_all_movies():
+    with Session() as session:
+        return session.scalars(select(Movie)).all()
+
+def get_movies_by_genre(genre_name):
+    with Session() as session:
+        return session.scalars(select(Movie).where(Movie.genre == genre_name)).all()
+
+def get_high_rated_movies(min_rating):
+    with Session() as session:
+        return session.scalars(select(Movie).where(Movie.rating >= min_rating)).all()
+
+def get_movies_after_year(year):
+    with Session() as session:
+        return session.scalars(select(Movie).where(Movie.year > year)).all()
+
+def get_movie_by_title(title):
+    with Session() as session:
+        return session.scalars(select(Movie).where(Movie.title == title)).first()
+
+
+if __name__ == "__main__":
+    Base.metadata.create_all(engine)
+
+    if not get_all_movies():
+        movies_to_add = [
+            ("Дюна", "Фантастика", 2021, 155, 8.0),
+            ("Опенгеймер", "Драма", 2023, 180, 8.4),
+            ("Горничная", "Драма", 2025, 131, 7.6),
+            ("Реальные упыри", "Комедия", 2014, 145, 7.5),
+            ("Адвокат дьявола", "Триллер", 1997, 145, 8.2)
+        ]
+        for m in movies_to_add:
+            create_movie(*m)
+
+    print("База данных создана")
+
